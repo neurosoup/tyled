@@ -3,7 +3,7 @@ id: doc-20
 title: '[018] Bot plugin'
 type: other
 created_date: '2026-07-21 12:00'
-updated_date: '2026-11-27 12:00'
+updated_date: '2026-11-29 16:00'
 ---
 # Bot Plugin
 
@@ -16,10 +16,11 @@ This plugin plays a player for the computer. It writes the bot's `ActionState<Ac
 - Each bot plays in one of two modes, chosen by `bot.player1_strike` / `player2_strike`:
     - **Striking**: hunts the opponent and shoots at them. It ignores territory.
     - **Territory** (default): claims tiles, dodges beams, and uses its abilities.
-- The **parry reflex** runs every frame, before everything else. A parry window is shorter than the time between two decisions.
+- The **parry reflex** runs every frame, before everything else. A beam can come into the parry window between two decisions.
 - All other decisions happen on a **beat**: every `bot.think_interval_ms`, plus a small random jitter. Between beats, the bot stands still and does not shoot.
 - The parry roll uses `bot.parry_chance`. It is made once per beam and rally depth (the number of parries the beam already had). The result is kept, so the reflex and the brace/dodge choice agree.
 - The odds are multiplied by `bot.parry_rally_decay` for each parry the beam already had, by either player. So long rallies become rare.
+- Shoot also parries. So the bot does not fire while a beam that it chose not to parry is in the parry window.
 - The opponent's tile is blocked: pathfinding, the dodge step and the striking fallback never move the bot onto it. Two bots can still step onto the same free tile at the same time.
 - A **loop watch** reports repeated play with the `BotLoopEnded` message. It changes nothing in how the bot plays.
 - Each decision is copied into `BotDecision`. The Telemetry plugin logs it when it changes.
@@ -157,7 +158,7 @@ watch --> exit
 ### Read GameConfig and Time
 
 Used in the following systems:
-- **bot_think**: reads the `bot.*` values, `parry.window_fraction` and the elapsed time.
+- **bot_think**: reads the `bot.*` values, `parry.window_ms` and the elapsed time.
 
 ### Query new bots
 

@@ -212,10 +212,18 @@ turn out too small to matter).
 
 Playtest result (bot vs bot): at close range the rally did not limit itself,
 because a returned beam moved on the parry frame. A parried beam now waits one
-full beam step before it moves, and nobody can parry it again until it has
-moved. There is still no cap. As before, when exactly one tile separates the
+full beam step before it moves, and the player next to it cannot parry it
+until it has moved. A player further away can already press during that step.
+There is still no cap. As before, when exactly one tile separates the
 players, the return cannot be parried. It now waits one step in front of the
 shooter first, and a Shoot press during that step fires a normal shot.
+
+Playtest result (human vs bot): a window that was a part of one beam step was
+too short to hit. The window is now a time in milliseconds
+(`parry.window_ms`) before the beam arrives, so it keeps the same size when a
+rally gets faster. A press inside it is saved, and the parry happens when the
+beam is next to the player. The player must keep facing the beam and stay in
+its path until then. A press earlier than the window fires a normal shot.
 
 Bots also give up rallies: their parry odds fall with each parry the beam
 already had (`bot.parry_rally_decay`). The game rule for human players is

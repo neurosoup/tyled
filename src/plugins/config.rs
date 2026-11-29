@@ -248,8 +248,8 @@ pub struct ChargeConfig {
 
 #[derive(Reflect, Clone, Deserialize)]
 pub struct ParryConfig {
-    /// Fraction (0,1) of the beam's current step duration the parry window stays open.
-    pub window_fraction: f32,
+    /// Time before a beam arrives in which Shoot parries it; higher = easier.
+    pub window_ms: u32,
     /// Per-parry rally speed-up.
     pub speed_multiplier: f32,
     /// Hard floor on beam step duration in seconds.

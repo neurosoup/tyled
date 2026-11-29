@@ -84,7 +84,7 @@ pub struct CharacterCollision {
     pub loser: Entity,
 }
 
-// Fired when a Shoot press lands inside an incoming beam's parry window.
+// Fired when a pending parry's beam is next to the parrier.
 #[derive(Message, Debug)]
 pub struct ParryTriggered {
     pub parrier: Entity,

@@ -195,8 +195,59 @@ fn end_beam(
     commands.entity(beam_entity).despawn();
 }
 
-/// Whether a beam immediately in front of `character`, which `character` is
-/// facing, is currently parryable.
+/// A beam on its way to a character who can parry it.
+pub(crate) struct ParryApproach {
+    /// Seconds until the beam moves onto the character.
+    pub(crate) secs: f32,
+    /// Whether the beam is on the tile next to the character.
+    pub(crate) adjacent: bool,
+}
+
+/// How `beam` approaches `character`, or `None` if they cannot parry it.
+pub(crate) fn parry_approach(
+    beam: &Beam,
+    beam_coords: GridCoords,
+    coords: GridCoords,
+    facing: GridCoords,
+    character: Entity,
+    map_info: &MapInfo,
+    claimed_query: &Query<&ClaimedTile>,
+) -> Option<ParryApproach> {
+    if beam.owner == character {
+        return None;
+    }
+    // Must be facing the incoming beam, not just standing in its path.
+    if facing != GridCoords::new(-beam.direction.x, -beam.direction.y) {
+        return None;
+    }
+    let adjacent = beam_coords + beam.direction == coords;
+    // A second parry before the beam moves would let two close players loop every frame.
+    if adjacent && beam.awaiting_step {
+        return None;
+    }
+
+    let mut secs = beam.step_timer.remaining_secs();
+    let mut tile = beam_coords + beam.direction;
+    // Follows the movement rules of `beam_step`.
+    while map_info.on_ground(tile) || map_info.on_forbidden_areas(tile) {
+        let claimed = is_position_claimed(map_info, claimed_query, tile);
+        let stops = match beam.behavior {
+            BeamBehavior::Straight => claimed,
+            BeamBehavior::Lance => map_info.on_ground(tile) && !claimed,
+        };
+        if stops {
+            return None;
+        }
+        if tile == coords {
+            return Some(ParryApproach { secs, adjacent });
+        }
+        tile += beam.direction;
+        secs += beam.step_timer.duration().as_secs_f32();
+    }
+    None
+}
+
+/// The parryable beam that reaches `character` first within the parry window.
 pub(crate) fn find_parryable_beam(
     coords: GridCoords,
     facing: GridCoords,
@@ -204,34 +255,26 @@ pub(crate) fn find_parryable_beam(
     beams: &Query<(Entity, &GridCoords, &Beam), Without<Character>>,
     map_info: &MapInfo,
     claimed_query: &Query<&ClaimedTile>,
-    window_fraction: f32,
+    window_ms: u32,
 ) -> Option<Entity> {
-    for (entity, beam_coords, beam) in beams {
-        // A second parry before the beam moves would let two close players loop every frame.
-        if beam.owner == character || beam.awaiting_step {
-            continue;
-        }
-        if *beam_coords + beam.direction != coords {
-            continue;
-        }
-        // Must be facing the incoming beam, not just standing in its path.
-        if facing != GridCoords::new(-beam.direction.x, -beam.direction.y) {
-            continue;
-        }
-        if beam.step_timer.elapsed_secs()
-            >= window_fraction * beam.step_timer.duration().as_secs_f32()
-        {
-            continue;
-        }
-        let threatens = match beam.behavior {
-            BeamBehavior::Straight => !is_position_claimed(map_info, claimed_query, coords),
-            BeamBehavior::Lance => is_position_claimed(map_info, claimed_query, coords),
-        };
-        if threatens {
-            return Some(entity);
-        }
-    }
-    None
+    let window_secs = window_ms as f32 / 1000.0;
+    beams
+        .iter()
+        .filter_map(|(entity, beam_coords, beam)| {
+            parry_approach(
+                beam,
+                *beam_coords,
+                coords,
+                facing,
+                character,
+                map_info,
+                claimed_query,
+            )
+            .map(|approach| (entity, approach.secs))
+        })
+        .filter(|(_, secs)| *secs <= window_secs)
+        .min_by(|(_, a), (_, b)| a.total_cmp(b))
+        .map(|(entity, _)| entity)
 }
 
 // Reads `ParryTriggered`, reversing the beam and flipping its `owner` to the parrier.
@@ -530,12 +573,57 @@ mod tests {
                 &beams,
                 &map_info,
                 &claimed,
-                0.75,
+                200,
             )
         };
         assert_eq!(app.world_mut().run_system_once(probe).unwrap(), Some(beam));
 
         app.world_mut().get_mut::<Beam>(beam).unwrap().awaiting_step = true;
         assert_eq!(app.world_mut().run_system_once(probe).unwrap(), None);
+    }
+
+    /// The beam found for a character at x = 0 facing right, two tiles from the beam.
+    fn probe_from_two_tiles(app: &mut App, parrier: Entity, window_ms: u32) -> Option<Entity> {
+        let probe = move |beams: Query<(Entity, &GridCoords, &Beam), Without<Character>>,
+                          map_info: Res<MapInfo>,
+                          claimed: Query<&ClaimedTile>| {
+            find_parryable_beam(
+                GridCoords { x: 0, y: 0 },
+                GridCoords { x: 1, y: 0 },
+                parrier,
+                &beams,
+                &map_info,
+                &claimed,
+                window_ms,
+            )
+        };
+        app.world_mut().run_system_once(probe).unwrap()
+    }
+
+    #[test]
+    fn the_window_counts_the_time_until_the_beam_arrives() {
+        let (mut app, _, parrier, beam) = parry_world();
+        // Two steps of 50 ms are left.
+        assert_eq!(probe_from_two_tiles(&mut app, parrier, 110), Some(beam));
+        assert_eq!(probe_from_two_tiles(&mut app, parrier, 90), None);
+        // A beam that has yet to move can be parried from further away.
+        app.world_mut().get_mut::<Beam>(beam).unwrap().awaiting_step = true;
+        assert_eq!(probe_from_two_tiles(&mut app, parrier, 110), Some(beam));
+    }
+
+    #[test]
+    fn a_beam_stopped_by_a_claimed_tile_cannot_be_parried() {
+        let (mut app, shooter, parrier, _) = parry_world();
+        let tile = app
+            .world_mut()
+            .spawn(ClaimedTile {
+                owner: Some(shooter),
+            })
+            .id();
+        app.world_mut()
+            .resource_mut::<MapInfo>()
+            .claimed_entities
+            .insert(GridCoords { x: 1, y: 0 }, tile);
+        assert_eq!(probe_from_two_tiles(&mut app, parrier, 200), None);
     }
 }

@@ -3,7 +3,7 @@ id: doc-2
 title: '[002] Input plugin'
 type: other
 created_date: '2026-01-27 18:05'
-updated_date: '2026-10-17 12:00'
+updated_date: '2026-11-29 16:00'
 ---
 # Input Plugin
 
@@ -23,8 +23,8 @@ The plugin also registers the `InputManagerPlugin`.
 
 - Runs in `Update`, only during `Playing`. Skips knocked-back and dead characters.
 - **Lock** keeps the facing locked while the key is held. A locked character never turns.
-- **Shoot** first looks for a beam to parry: an enemy beam about to hit the player, while the player faces it.
-- If it finds one, it writes `ParryTriggered`. No beam is fired and no charge is spent.
+- **Shoot** first looks for a beam to parry: an enemy beam that will reach the player within the parry window, while the player faces it. If there are several, it takes the first to arrive.
+- If it finds one, it adds `PendingParry` to the player. No beam is fired and no charge is spent.
 - Else it fires if a charge is left. From a claimed tile it also needs `Lance`. A blocked shot spends nothing.
 - Lock and Shoot also work during a turn.
 - **Release** after moving asks for a settle effect and resets the repeat, so the next press steps at once.
@@ -32,6 +32,12 @@ The plugin also registers the `InputManagerPlugin`.
 - A turn from rest holds the step back, so a quick tap only turns. A turn while running keeps stepping.
 - **Step**: the first step is immediate. The next ones wait `move_repeat_delay_ms`, then `move_repeat_rate_ms`.
 - Straight (non-diagonal) steps wait `1/√2` less, so they look as fast as diagonal steps.
+
+### Trigger Pending Parries
+
+- Runs right after Handle Characters Input, in `GameplaySet::Input`, only during `Playing`.
+- When the pending beam is on the tile next to the player, it writes `ParryTriggered` and removes `PendingParry`. A press made at that moment parries in the same frame.
+- It drops `PendingParry` with no parry if the beam is gone or cannot reach the player any more, if the player turns away, or if the player is knocked back or dead.
 
 ### Tick Turning
 
@@ -181,10 +187,11 @@ players_query -..-> |filter Without| pe_is_knocked_back
 players_query -..-> |filter Without| pe_is_dead
 ```
 
-### Read fire-gate inputs (MapInfo + ClaimedTile)
+### Read tile owners (MapInfo + ClaimedTile)
 
 Used in the following systems:
-- **handle_characters_input**: checks who owns the tile under the player before a shot.
+- **handle_characters_input**: checks who owns the tile under the player before a shot, and that a beam can reach the player.
+- **trigger_pending_parries**: checks that the pending beam can still reach the player.
 
 ```mermaid
 ---
@@ -198,20 +205,24 @@ classDef query stroke-dasharray: 3 3
 
 update(("`Update`")):::system-group
 handle_characters_input["`**handle_characters_input**`"]
+trigger_pending_parries["`**trigger_pending_parries**`"]
 
 update -.-> handle_characters_input
+update -.-> trigger_pending_parries
 
 claimed_query{{"Query#60;#38;ClaimedTile#62;"}}:::query
 handle_characters_input ---> claimed_query
+trigger_pending_parries ---> claimed_query
 
-tile_entity@{ shape: st-rect, label: "Origin tile" }
+tile_entity@{ shape: st-rect, label: "Origin and beam path tiles" }
 te_claimed>"`**ClaimedTile**`"] --> |belongs to| tile_entity
 claimed_query ---> |reads `owner`| te_claimed
 
 world@{ shape: st-rect, label: "World" }
 map_info_res@{ shape: doc, label: "MapInfo" }
 map_info_res --> |belongs to| world
-handle_characters_input ---> |reads `claimed_entities`| map_info_res
+handle_characters_input ---> |"reads ground, forbidden areas, claimed_entities"| map_info_res
+trigger_pending_parries ---> |"reads ground, forbidden areas, claimed_entities"| map_info_res
 ```
 
 ### Write EntityMoved messages
@@ -266,6 +277,7 @@ handle_characters_input ---> |writes| beam_fired_message
 
 Used in the following systems:
 - **handle_characters_input**: looks for an enemy beam to parry when Shoot is pressed.
+- **trigger_pending_parries**: checks the pending beam of each player.
 
 ```mermaid
 ---
@@ -279,11 +291,14 @@ classDef query stroke-dasharray: 3 3
 
 update(("`Update`")):::system-group
 handle_characters_input["`**handle_characters_input**`"]
+trigger_pending_parries["`**trigger_pending_parries**`"]
 
 update -.-> handle_characters_input
+update -.-> trigger_pending_parries
 
 beams_query{{"`beams`"}}:::query
 handle_characters_input ---> beams_query
+trigger_pending_parries ---> beams_query
 
 beam_entity@{ shape: st-rect, label: "Beam" }
 be_entity>"`**Entity**`"] --> |belongs to| beam_entity
@@ -299,13 +314,56 @@ beams_query -..-> |filter Without| be_character
 world@{ shape: st-rect, label: "World" }
 config_res@{ shape: doc, label: "GameConfig" }
 config_res --> |belongs to| world
-handle_characters_input ---> |"reads `parry.window_fraction`"| config_res
+handle_characters_input ---> |"reads `parry.window_ms`"| config_res
 ```
 
-### Write ParryTriggered messages
+### Query pending parries
 
 Used in the following systems:
-- **handle_characters_input**: one message for each parry.
+- **trigger_pending_parries**: all characters with a `PendingParry`.
+
+```mermaid
+---
+config:
+  theme: dark
+---
+
+flowchart TD
+classDef system-group stroke-dasharray: 5 5
+classDef query stroke-dasharray: 3 3
+
+update(("`Update`")):::system-group
+trigger_pending_parries["`**trigger_pending_parries**`"]
+
+update -.-> trigger_pending_parries
+
+characters_query{{"`characters`"}}:::query
+trigger_pending_parries ---> characters_query
+
+character_entity@{ shape: st-rect, label: "Character" }
+
+pe_entity>"`**Entity**`"] --> |belongs to| character_entity
+pe_grid_coords>"`**GridCoords**`"] --> |belongs to| character_entity
+pe_look_direction>"`**LookDirection**`"] --> |belongs to| character_entity
+pe_pending>"`**PendingParry**`"] --> |belongs to| character_entity
+pe_is_knocked_back>"`**IsKnockedBack**`"] --> |belongs to| character_entity
+pe_is_dead>"`**IsDead**`"] --> |belongs to| character_entity
+pe_character>"`**Character**`"] --> |belongs to| character_entity
+
+characters_query ---> |reads| pe_entity
+characters_query ---> |reads| pe_grid_coords
+characters_query ---> |reads| pe_look_direction
+characters_query ---> |reads| pe_pending
+characters_query ---> |"reads (has)"| pe_is_knocked_back
+characters_query ---> |"reads (has)"| pe_is_dead
+characters_query -..-> |filter With| pe_character
+```
+
+### Write commands — insert and remove PendingParry
+
+Used in the following systems:
+- **handle_characters_input**: inserts it when a Shoot press finds a beam to parry.
+- **trigger_pending_parries**: removes it when the parry triggers or is dropped.
 
 ```mermaid
 ---
@@ -318,12 +376,43 @@ classDef system-group stroke-dasharray: 5 5
 
 update(("`Update`")):::system-group
 handle_characters_input["`**handle_characters_input**`"]
+trigger_pending_parries["`**trigger_pending_parries**`"]
 
 update -.-> handle_characters_input
+update -.-> trigger_pending_parries
+
+character_entity@{ shape: st-rect, label: "Character" }
+
+pe_pending>"`**PendingParry**`"]
+
+pe_pending --> |inserted on| character_entity
+
+handle_characters_input ---> |inserts component| pe_pending
+trigger_pending_parries ---> |removes component| pe_pending
+```
+
+### Write ParryTriggered messages
+
+Used in the following systems:
+- **trigger_pending_parries**: one message for each parry.
+
+```mermaid
+---
+config:
+  theme: dark
+---
+
+flowchart TD
+classDef system-group stroke-dasharray: 5 5
+
+update(("`Update`")):::system-group
+trigger_pending_parries["`**trigger_pending_parries**`"]
+
+update -.-> trigger_pending_parries
 
 parry_triggered_message(["`**ParryTriggered**`"])
 
-handle_characters_input ---> |writes| parry_triggered_message
+trigger_pending_parries ---> |writes| parry_triggered_message
 ```
 
 ### Write MovementStopped messages

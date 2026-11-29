@@ -3,7 +3,7 @@ id: doc-7
 title: '[006] Beam plugin'
 type: other
 created_date: '2026-03-08 17:04'
-updated_date: '2026-10-17 12:00'
+updated_date: '2026-11-29 16:00'
 ---
 # Beam Plugin
 
@@ -45,11 +45,12 @@ This plugin spawns a beam when a player shoots, moves it one tile at a time, and
 
 ### Resolve Parry
 
-- Reads `ParryTriggered`. The Input plugin writes it when a player shoots while facing a beam that is about to hit them.
-- "About to hit" means: in the first `window_fraction` of the beam's step, and the beam can claim the player's tile.
+- Reads `ParryTriggered`. The Input plugin writes it when a beam that a player chose to parry is on the tile next to that player.
+- A press counts if the beam will reach the player within `window_ms`. This is game time, so the hitstop slowdown makes it longer in real time.
+- `parry_approach` follows the beam's path to the player, with the same stop rules as `beam_step`. A beam that stops before the player cannot be parried.
 - The beam turns around, its `owner` becomes the parrier, and its parry count goes up by one.
 - Each parry divides the step time by `speed_multiplier`, but never below `min_step_secs`.
-- Its timer restarts from zero, and `beam_step` does not tick it in the parry frame (`just_parried`). So the beam waits one full step before it moves. Until that step, `awaiting_step` is set and the beam cannot be parried.
+- Its timer restarts from zero, and `beam_step` does not tick it in the parry frame (`just_parried`). So the beam waits one full step before it moves. Until that step, `awaiting_step` is set, and the player next to the beam cannot parry it.
 - `BeamParried` is written for the Effects, Hitstop and Telemetry plugins. `previous_owner` is the player who sent the beam to the parrier.
 - Only the first parry of a beam in a frame counts. A player cannot parry a beam they already own.
 - When exactly one tile separates the players, the return cannot be parried. It waits one step in front of the other player, then moves onto that player's tile. A shoot press during that step fires a normal shot.

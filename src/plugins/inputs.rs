@@ -15,10 +15,19 @@ pub(crate) fn plugin(app: &mut App) {
     app.add_systems(PreUpdate, attach_players_actions);
     app.add_systems(
         Update,
-        (handle_characters_input.in_set(GameplaySet::Input), tick_turning)
+        (
+            (handle_characters_input, trigger_pending_parries)
+                .chain()
+                .in_set(GameplaySet::Input),
+            tick_turning,
+        )
             .run_if(in_state(RoundPhase::Playing)),
     );
 }
+
+/// A pressed parry waiting for its beam to arrive.
+#[derive(Component)]
+struct PendingParry(Entity);
 
 /// Per-character auto-repeat state driving the tap-vs-hold movement behaviour.
 #[derive(Component, Default)]
@@ -77,7 +86,6 @@ fn handle_characters_input(
     >,
     mut entity_moved_writer: MessageWriter<EntityMoved>,
     mut beam_fired_writer: MessageWriter<BeamFired>,
-    mut parry_triggered_writer: MessageWriter<ParryTriggered>,
     mut movement_stopped_writer: MessageWriter<MovementStopped>,
 ) {
     for (
@@ -106,9 +114,9 @@ fn handle_characters_input(
                 &beams,
                 &map_info,
                 &claimed_query,
-                config.parry.window_fraction,
+                config.parry.window_ms,
             ) {
-                parry_triggered_writer.write(ParryTriggered { parrier: entity, beam });
+                commands.entity(entity).insert(PendingParry(beam));
             } else {
                 let has_charges = beam_charges.map_or(true, |c| !c.is_empty());
                 let has_lance = ability_list
@@ -205,6 +213,55 @@ fn handle_characters_input(
     }
 }
 
+// Writes `ParryTriggered` once a pending parry's beam is next to its player.
+fn trigger_pending_parries(
+    mut commands: Commands,
+    map_info: Res<MapInfo>,
+    claimed_query: Query<&ClaimedTile>,
+    beams: Query<(&GridCoords, &Beam), Without<Character>>,
+    characters: Query<
+        (
+            Entity,
+            &GridCoords,
+            &LookDirection,
+            &PendingParry,
+            Has<IsKnockedBack>,
+            Has<IsDead>,
+        ),
+        With<Character>,
+    >,
+    mut parry_triggered_writer: MessageWriter<ParryTriggered>,
+) {
+    for (entity, coords, look_direction, pending, knocked_back, dead) in &characters {
+        let approach = beams
+            .get(pending.0)
+            .ok()
+            .filter(|_| !knocked_back && !dead)
+            .and_then(|(beam_coords, beam)| {
+                parry_approach(
+                    beam,
+                    *beam_coords,
+                    *coords,
+                    look_direction.to_grid_coords(),
+                    entity,
+                    &map_info,
+                    &claimed_query,
+                )
+            });
+        match approach {
+            Some(approach) if !approach.adjacent => continue,
+            Some(_) => {
+                parry_triggered_writer.write(ParryTriggered {
+                    parrier: entity,
+                    beam: pending.0,
+                });
+            }
+            None => {}
+        }
+        commands.entity(entity).remove::<PendingParry>();
+    }
+}
+
 fn tick_turning(mut commands: Commands, time: Res<Time>, mut turners: Query<(Entity, &mut IsTurning)>) {
     for (entity, mut turning) in &mut turners {
         turning.timer.tick(time.delta());
@@ -221,5 +278,97 @@ fn tick_turning(mut commands: Commands, time: Res<Time>, mut turners: Query<(Ent
         } else {
             turning.timer.reset();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use bevy::ecs::system::RunSystemOnce;
+    use bevy_ecs_tiled::prelude::TilemapSize;
+
+    /// A 4x1 strip with a player at x = 0 waiting for a beam that moves left from x = 2.
+    fn pending_world() -> (App, Entity, Entity) {
+        let mut app = App::new();
+        app.add_message::<ParryTriggered>();
+        let mut map_info = MapInfo {
+            map_size: TilemapSize::new(4, 1),
+            ..default()
+        };
+        for x in 0..4 {
+            map_info
+                .ground_entities
+                .insert(GridCoords { x, y: 0 }, Entity::PLACEHOLDER);
+        }
+        app.insert_resource(map_info);
+        let shooter = app.world_mut().spawn_empty().id();
+        let beam = app
+            .world_mut()
+            .spawn((
+                GridCoords { x: 2, y: 0 },
+                Beam {
+                    owner: shooter,
+                    caster: shooter,
+                    direction: GridCoords { x: -1, y: 0 },
+                    parries: 0,
+                    behavior: BeamBehavior::Straight,
+                    step_timer: Timer::from_seconds(0.05, TimerMode::Repeating),
+                    awaiting_step: false,
+                    just_parried: false,
+                },
+            ))
+            .id();
+        let player = app
+            .world_mut()
+            .spawn((
+                Character,
+                GridCoords { x: 0, y: 0 },
+                LookDirection {
+                    direction: Some(Direction::Right),
+                    locked: false,
+                },
+                PendingParry(beam),
+            ))
+            .id();
+        (app, player, beam)
+    }
+
+    /// Runs the system once, and returns whether it is still pending and the parry count.
+    fn run(app: &mut App, player: Entity) -> (bool, usize) {
+        app.world_mut()
+            .run_system_once(trigger_pending_parries)
+            .unwrap();
+        let parries = app
+            .world()
+            .resource::<Messages<ParryTriggered>>()
+            .iter_current_update_messages()
+            .count();
+        (app.world().get::<PendingParry>(player).is_some(), parries)
+    }
+
+    #[test]
+    fn a_pending_parry_fires_when_its_beam_is_next_to_the_player() {
+        let (mut app, player, beam) = pending_world();
+        assert_eq!(run(&mut app, player), (true, 0));
+
+        app.world_mut().get_mut::<GridCoords>(beam).unwrap().x = 1;
+        assert_eq!(run(&mut app, player), (false, 1));
+    }
+
+    #[test]
+    fn leaving_the_beam_line_drops_a_pending_parry() {
+        let (mut app, player, _) = pending_world();
+        app.world_mut().get_mut::<GridCoords>(player).unwrap().y = 1;
+        assert_eq!(run(&mut app, player), (false, 0));
+    }
+
+    #[test]
+    fn turning_away_drops_a_pending_parry() {
+        let (mut app, player, _) = pending_world();
+        app.world_mut()
+            .get_mut::<LookDirection>(player)
+            .unwrap()
+            .direction = Some(Direction::Up);
+        assert_eq!(run(&mut app, player), (false, 0));
     }
 }

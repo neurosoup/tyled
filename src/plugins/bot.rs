@@ -322,11 +322,11 @@ fn bot_think(
         mut brain,
     ) in &mut bots
     {
-        // Reflex layer: a parry window is tens of milliseconds wide, far narrower than the beat
-        // interval below, so catching it can't wait for the next paced "think" — it's checked
-        // every frame regardless of beat timing. The chance roll (cached per beam and rally depth,
-        // shared with the brace/dodge call further down) is what makes this "opportunistic" rather
-        // than a deterministic reflex: a beam the bot decided to ignore stays ignored here too.
+        // Reflex layer: checks for a parry every frame.
+        // The chance roll (cached per beam and rally depth, shared with the brace/dodge call
+        // further down) is what makes this "opportunistic" rather than a deterministic reflex:
+        // a beam the bot decided to ignore stays ignored here too.
+        let mut declined_parry = false;
         if let Some(beam) = find_parryable_beam(
             *coords,
             look.to_grid_coords(),
@@ -334,7 +334,7 @@ fn bot_think(
             &beams,
             &map_info,
             &claimed_query,
-            config.parry.window_fraction,
+            config.parry.window_ms,
         ) {
             let depth = beams.get(beam).map_or(0, |(_, _, beam)| beam.parries);
             let wants_to_parry = parry_roll(
@@ -361,6 +361,7 @@ fn bot_think(
                 }
                 continue;
             }
+            declined_parry = true;
         }
 
         if now < brain.next_beat_secs {
@@ -552,7 +553,10 @@ fn bot_think(
                         false,
                     )
                 } else {
-                    let ready = now - brain.last_fire_secs >= cooldown_secs && !brain.shooting;
+                    // Shoot would parry the beam the bot declined.
+                    let ready = now - brain.last_fire_secs >= cooldown_secs
+                        && !brain.shooting
+                        && !declined_parry;
                     if ready {
                         action_state.press(&Action::Shoot);
                         brain.last_fire_secs = now;
@@ -689,7 +693,10 @@ fn bot_think(
                 // Facing a runway (claim a far tile), or no runway at all (claim this tile by
                 // firing along the current facing into its blocked neighbour): fire.
                 _ => {
-                    let ready = now - brain.last_fire_secs >= cooldown_secs && !brain.shooting;
+                    // Shoot would parry the beam the bot declined.
+                    let ready = now - brain.last_fire_secs >= cooldown_secs
+                        && !brain.shooting
+                        && !declined_parry;
                     if ready {
                         action_state.press(&Action::Shoot);
                         brain.last_fire_secs = now;
