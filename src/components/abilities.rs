@@ -10,7 +10,7 @@ pub struct AbilityList(pub Vec<AbilityDescriptor>);
 #[derive(Reflect, Clone, Debug, PartialEq, Eq, Deserialize)]
 pub enum AbilityDescriptor {
     Lance,
-    BorderGrinder,
+    ClaimHacker,
     SolarPanels,
 }
 
@@ -19,7 +19,7 @@ impl AbilityDescriptor {
     pub fn from_name(name: &str) -> Option<Self> {
         match name.to_lowercase().replace(['_', '-'], "").as_str() {
             "lance" => Some(Self::Lance),
-            "bordergrinder" => Some(Self::BorderGrinder),
+            "claimhacker" => Some(Self::ClaimHacker),
             "solarpanels" => Some(Self::SolarPanels),
             _ => None,
         }

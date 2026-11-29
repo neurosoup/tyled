@@ -16517,7 +16517,7 @@
             "type": "enum",
             "values": [
                 "Lance",
-                "BorderGrinder",
+                "ClaimHacker",
                 "SolarPanels"
             ],
             "valuesAsFlags": false

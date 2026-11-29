@@ -77,19 +77,19 @@ Limits to know:
 Example lines (values shortened):
 
 ```json
-{"kind":"session","schema_version":4,"unix_ms":1795600000000,"t_at_write":0.0,"rt_at_write":0.42,"map":"level2.tmx","telemetry_enabled":true,"bot_p1":true,"bot_p2":true,"loadout_p1":["SolarPanels"],"loadout_p2":["BorderGrinder"],"rounds":3,"after_last_round":"Stay"}
+{"kind":"session","schema_version":4,"unix_ms":1795600000000,"t_at_write":0.0,"rt_at_write":0.42,"map":"level2.tmx","telemetry_enabled":true,"bot_p1":true,"bot_p2":true,"loadout_p1":["SolarPanels"],"loadout_p2":["ClaimHacker"],"rounds":3,"after_last_round":"Stay"}
 {"kind":"action","controller":"bot","player_id":1,"t":3.37,"rt":3.81,"x":23,"y":14,"facing":"Up","shoot":false,"charges_current":117,"charges_max":117,"on_hostile":false}
 {"kind":"decision","controller":"bot","player_id":1,"t":3.37,"rt":3.81,"behaviour":"claim","why":"nearest free tile","move_x":0.0,"move_y":1.0,"shoot":false}
-{"kind":"event","event":"round_start","t":3.37,"rt":3.81,"round":1,"players":[{"player_id":0,"controller":"bot","loadout":["SolarPanels"]},{"player_id":1,"controller":"bot","loadout":["BorderGrinder"]}]}
+{"kind":"event","event":"round_start","t":3.37,"rt":3.81,"round":1,"players":[{"player_id":0,"controller":"bot","loadout":["SolarPanels"]},{"player_id":1,"controller":"bot","loadout":["ClaimHacker"]}]}
 {"kind":"event","event":"claim","t":3.56,"rt":4.0,"player_id":1,"tiles_claimed":1,"tile_pct_after":0.43,"x":23,"y":17}
 {"kind":"event","event":"hit","t":11.03,"rt":11.9,"attacker":null,"victim":1,"damage":5.0,"hp_after":95.0,"cause":"hostile_tile"}
 {"kind":"event","event":"knockback","t":11.15,"rt":12.0,"victim":1,"tiles":1,"x":8,"y":18,"dx":0,"dy":1}
 {"kind":"event","event":"parry","t":22.77,"rt":24.1,"defender":1,"attacker":0,"caster":0,"success":true,"parries":1}
-{"kind":"event","event":"ability_used","t":6.34,"rt":6.9,"player_id":1,"ability":"BorderGrinder"}
+{"kind":"event","event":"ability_used","t":6.34,"rt":6.9,"player_id":1,"ability":"ClaimHacker"}
 {"kind":"event","event":"charges_empty","t":40.2,"rt":43.0,"player_id":0}
 {"kind":"event","event":"bot_loop","t":58.1,"rt":63.2,"player_id":1,"pattern":"collisions","start_rt":57.4,"end_rt":63.1}
 {"kind":"event","event":"session_end","t":120.5,"rt":131.0,"round":3}
-{"kind":"outcome","t":51.4,"rt":55.0,"round":1,"winner":0,"reason":"kill","round_duration_secs":48,"players":[{"player_id":0,"controller":"bot","tile_pct":20.1,"tile_count":47,"hp":52.0,"charges_spent":73,"loadout":["SolarPanels"]},{"player_id":1,"controller":"bot","tile_pct":21.4,"tile_count":50,"hp":-1.0,"charges_spent":47,"loadout":["BorderGrinder"]}]}
+{"kind":"outcome","t":51.4,"rt":55.0,"round":1,"winner":0,"reason":"kill","round_duration_secs":48,"players":[{"player_id":0,"controller":"bot","tile_pct":20.1,"tile_count":47,"hp":52.0,"charges_spent":73,"loadout":["SolarPanels"]},{"player_id":1,"controller":"bot","tile_pct":21.4,"tile_count":50,"hp":-1.0,"charges_spent":47,"loadout":["ClaimHacker"]}]}
 ```
 
 ## Ordering
