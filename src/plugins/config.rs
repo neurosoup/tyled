@@ -208,7 +208,7 @@ pub struct BotConfig {
     pub think_interval_jitter_ms: u64,
     /// Dijkstra cost to enter an enemy-owned tile while pathfinding. Higher = more strongly prefers safe routes.
     pub hostile_cost: u32,
-    /// Maximum Dijkstra cost worth paying to reach a tile from which Claim Hacker can flip an enemy tile. Above this, chasing isn't worth it and the bot falls back to ordinary territory claiming instead. Roughly comparable to `hostile_cost` — a low value means it only chases flips reachable without crossing hostile ground at all; a high value lets it tunnel deep through enemy territory to get there.
+    /// Maximum Dijkstra cost worth paying to reach a tile from which Short Circuit can flip an enemy tile. Above this, chasing isn't worth it and the bot falls back to ordinary territory claiming instead. Roughly comparable to `hostile_cost` — a low value means it only chases flips reachable without crossing hostile ground at all; a high value lets it tunnel deep through enemy territory to get there.
     pub chase_cost_threshold: u32,
     /// Chance (0.0-1.0) that the bot goes for a parry instead of ignoring or dodging a hostile beam. Higher = parries more often.
     pub parry_chance: f32,
@@ -357,7 +357,7 @@ Options:
       --loadout-p2 <LIST>        Starting abilities of player 2
       --inspector <MODE>         show or hide the world inspector (dev builds only)
 
-<LIST> is Lance, ClaimHacker and SolarPanels separated by commas, or none.
+<LIST> is Lance, ShortCircuit and SolarPanels separated by commas, or none.
 A value can also be written as --option=value.
 Without an option, the value from game_config.ron is used.";
 
@@ -375,7 +375,7 @@ fn parse_loadout(text: &str) -> Result<Vec<AbilityDescriptor>, String> {
         .filter(|name| !name.is_empty() && !name.eq_ignore_ascii_case("none"))
         .map(|name| {
             AbilityDescriptor::from_name(name).ok_or_else(|| {
-                format!("unknown ability '{name}' (use Lance, ClaimHacker or SolarPanels)")
+                format!("unknown ability '{name}' (use Lance, ShortCircuit or SolarPanels)")
             })
         })
         .collect()

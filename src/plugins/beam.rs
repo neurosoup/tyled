@@ -160,8 +160,8 @@ fn spawn_beam(
 
 /// Whether `position` is claimed by an entity other than `owner` (the beneficiary) and
 /// `caster`'s (the original shooter's) `AbilityList` contains
-/// [`AbilityDescriptor::ClaimHacker`].
-fn claim_hacker_flips_tile(
+/// [`AbilityDescriptor::ShortCircuit`].
+fn short_circuit_flips_tile(
     map_info: &MapInfo,
     claimed_query: &Query<&ClaimedTile>,
     ability_query: &Query<&AbilityList>,
@@ -179,7 +179,7 @@ fn claim_hacker_flips_tile(
     is_enemy_tile
         && ability_query
             .get(caster)
-            .is_ok_and(|list| list.0.contains(&AbilityDescriptor::ClaimHacker))
+            .is_ok_and(|list| list.0.contains(&AbilityDescriptor::ShortCircuit))
 }
 
 /// Ends a beam's lifetime: decrements `caster`'s in-flight count and despawns it.
@@ -419,7 +419,7 @@ fn beam_step(
                     });
 
                 if is_next_already_claimed
-                    && claim_hacker_flips_tile(
+                    && short_circuit_flips_tile(
                         &map_info,
                         &claimed_query,
                         &ability_query,
@@ -430,7 +430,7 @@ fn beam_step(
                 {
                     ability_writer.write(AbilityTriggered {
                         owner: beam.caster,
-                        ability: AbilityDescriptor::ClaimHacker,
+                        ability: AbilityDescriptor::ShortCircuit,
                     });
                     beam_resolved_writer.write(BeamResolved {
                         position: next_position,

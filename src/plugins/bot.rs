@@ -381,24 +381,24 @@ fn bot_think(
         let coords = *coords;
         let opponent = all.iter().find(|(e, _)| *e != entity).map(|(_, c)| *c);
         let has_lance = abilities.is_some_and(|list| list.0.contains(&AbilityDescriptor::Lance));
-        let has_claim_hacker =
-            abilities.is_some_and(|list| list.0.contains(&AbilityDescriptor::ClaimHacker));
+        let has_short_circuit =
+            abilities.is_some_and(|list| list.0.contains(&AbilityDescriptor::ShortCircuit));
         let has_charges = charges.map_or(true, |c| !c.is_empty());
         let behavior = resolve_fire(coords, has_lance, &map_info, &claimed_query);
 
-        // Whether firing in `dir` right now would trigger a Claim Hacker flip: the
+        // Whether firing in `dir` right now would trigger a Short Circuit flip: the
         // immediate neighbor is completely blocked (no ordinary reach) and specifically
         // enemy-claimed.
-        let is_claim_hacker_flip = |dir: GridCoords| -> bool {
-            has_claim_hacker
+        let is_short_circuit_flip = |dir: GridCoords| -> bool {
+            has_short_circuit
                 && reach(&map_info, &claimed_query, coords, dir) == 0
-                && claim_hacker_target(&map_info, &claimed_query, coords, dir, entity)
+                && short_circuit_target(&map_info, &claimed_query, coords, dir, entity)
         };
 
         // Reach, but an exposed enemy frontier tile counts as reach 1 when the bot has
-        // Claim Hacker — a flip is at least as good as an ordinary reach-1 claim.
+        // Short Circuit — a flip is at least as good as an ordinary reach-1 claim.
         let effective_reach = |dir: GridCoords| -> u32 {
-            if is_claim_hacker_flip(dir) {
+            if is_short_circuit_flip(dir) {
                 1
             } else {
                 reach(&map_info, &claimed_query, coords, dir)
@@ -410,10 +410,10 @@ fn bot_think(
                 let facing = look.to_grid_coords();
                 // An available flip always outranks an ordinary claim, however large — commit
                 // to the current facing if it's already a flip, else take any flip direction.
-                let flip_fire = is_claim_hacker_flip(facing).then(|| (facing, 1)).or_else(|| {
+                let flip_fire = is_short_circuit_flip(facing).then(|| (facing, 1)).or_else(|| {
                     CARDINALS
                         .into_iter()
-                        .find(|&dir| is_claim_hacker_flip(dir))
+                        .find(|&dir| is_short_circuit_flip(dir))
                         .map(|dir| (dir, 1))
                 });
                 flip_fire.or_else(|| {
@@ -470,17 +470,17 @@ fn bot_think(
 
         let strike_mode = config.bot.strike_for(player.player_id);
 
-        // With Claim Hacker, prefer chasing down a reachable enemy-claimed tile to flip over
+        // With Short Circuit, prefer chasing down a reachable enemy-claimed tile to flip over
         // merely claiming unclaimed ground — checked ahead of the ordinary fire-from-here branch
         // below, since a Lance-equipped bot's `can_fire` is almost always true (Lance fires from
         // any tile), so without this the bot would just keep claiming territory and never go
         // flip anything. Skipped whenever a flip is available from right here — the origin must
-        // itself be unclaimed too (Claim Hacker only ever triggers on a Straight-behavior
+        // itself be unclaimed too (Short Circuit only ever triggers on a Straight-behavior
         // beam, which only fires from unclaimed ground; a Lance shot from claimed ground, even
         // one next to a hostile tile, never triggers it).
         let current_position_has_flip = !is_position_claimed(&map_info, &claimed_query, coords)
-            && CARDINALS.into_iter().any(is_claim_hacker_flip);
-        let chase_target = (has_claim_hacker && !current_position_has_flip)
+            && CARDINALS.into_iter().any(is_short_circuit_flip);
+        let chase_target = (has_short_circuit && !current_position_has_flip)
             .then(|| {
                 let reachable = dijkstra_first_steps(
                     &map_info,
@@ -494,7 +494,7 @@ fn bot_think(
                 // tile is enough to flip it (the existing `effective_reach` reach-0 trick fires
                 // once we're there), and walking onto the enemy tile directly would just mean
                 // stepping tile-by-tile through hostile ground taking chip damage the whole way.
-                // Must be genuinely unclaimed, Lance or not: Claim Hacker's flip check only
+                // Must be genuinely unclaimed, Lance or not: Short Circuit's flip check only
                 // ever runs on a Straight-behavior beam (`beam.rs`), which only fires from
                 // unclaimed ground — a Lance shot from claimed ground never triggers it at all.
                 let is_firing_position = |t: GridCoords| {
@@ -669,8 +669,8 @@ fn bot_think(
             brain.target = Some(t);
             (
                 Vec2::new(step.x as f32, step.y as f32),
-                "claim_hacker_chase",
-                format!("heading to {t:?} to line up a Claim Hacker flip, cost {cost}"),
+                "short_circuit_chase",
+                format!("heading to {t:?} to line up a Short Circuit flip, cost {cost}"),
                 false,
             )
         } else if can_fire {
@@ -879,8 +879,8 @@ fn reach(
 }
 
 /// Whether the immediate next tile in `dir` from `from` is claimed by an entity other than
-/// `bot` — an exposed enemy frontier tile a Claim Hacker beam can flip.
-fn claim_hacker_target(
+/// `bot` — an exposed enemy frontier tile a Short Circuit beam can flip.
+fn short_circuit_target(
     map_info: &MapInfo,
     claimed_query: &Query<&ClaimedTile>,
     from: GridCoords,

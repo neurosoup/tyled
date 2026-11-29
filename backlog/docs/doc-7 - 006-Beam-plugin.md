@@ -19,7 +19,7 @@ This plugin spawns a beam when a player shoots, moves it one tile at a time, and
 ## Beam abilities
 
 - `Lance`: the player can shoot from a claimed tile. The beam goes over claimed tiles and claims the first free one.
-- `ClaimHacker`: a `Straight` beam that hits an enemy tile claims that enemy tile.
+- `ShortCircuit`: a `Straight` beam that hits an enemy tile claims that enemy tile.
 
 ## Ordering
 
@@ -64,7 +64,7 @@ This plugin spawns a beam when a player shoots, moves it one tile at a time, and
 **Straight**
 
 - Next tile is off the map: step back out of forbidden tiles, then claim the current tile if it is free.
-- Next tile is claimed: same as above. But if the caster has `ClaimHacker` and the tile is an enemy's, claim that tile.
+- Next tile is claimed: same as above. But if the caster has `ShortCircuit` and the tile is an enemy's, claim that tile.
 - Otherwise: move one tile.
 
 **Lance**
@@ -419,7 +419,7 @@ spawn_beam ---> |writes| charge_spent_message
 ### Read AbilityList (beam step)
 
 Used in the following systems:
-- **beam_step**: checks if the caster has `ClaimHacker`.
+- **beam_step**: checks if the caster has `ShortCircuit`.
 
 ```mermaid
 ---

@@ -59,8 +59,8 @@ end
 subgraph territory ["Territory, in priority order"]
   threat{"`Beam coming on my row or column?`"}
   brace["`**brace** / **dodge**`"]
-  hacker{"`Claim Hacker flip worth chasing?`"}
-  chase["`**claim_hacker_chase**`"]
+  circuit{"`Short Circuit flip worth chasing?`"}
+  chase["`**short_circuit_chase**`"]
   fire{"`Can fire?`"}
   shoot["`**aim** / **claim** / **aggress** / **lance** / **lance_strike**`"]
   target{"`Reachable unclaimed tile?`"}
@@ -68,9 +68,9 @@ subgraph territory ["Territory, in priority order"]
   rest["`**hold** on safe ground, **retreat** from enemy ground, or **idle**`"]
 
   threat --> |yes| brace
-  threat --> |no| hacker
-  hacker --> |yes| chase
-  hacker --> |no| fire
+  threat --> |no| circuit
+  circuit --> |yes| chase
+  circuit --> |no| fire
   fire --> |yes| shoot
   fire --> |no| target
   target --> |yes| move
@@ -81,8 +81,8 @@ mode --> |yes| line
 mode --> |no| threat
 ```
 
-- With Claim Hacker, a shot that flips an enemy tile is chosen before any normal claim.
-- The Claim Hacker chase is skipped if a flip is possible from the current tile, or if the path costs more than `bot.chase_cost_threshold`.
+- With Short Circuit, a shot that flips an enemy tile is chosen before any normal claim.
+- The Short Circuit chase is skipped if a flip is possible from the current tile, or if the path costs more than `bot.chase_cost_threshold`.
 - A striking bot without Lance never steps onto an enemy tile, because it cannot fire from there.
 
 ## Ordering
@@ -144,7 +144,7 @@ watch --> exit
 ### Helpers
 
 - `reach`: counts the free tiles in a straight line.
-- `claim_hacker_target`: true if the next tile belongs to the enemy.
+- `short_circuit_target`: true if the next tile belongs to the enemy.
 - `lance_landing`, `lance_hits_enemy`: where a Lance shot lands, and whether it hits the opponent.
 - `shot_hits_enemy`: whether a Straight or Lance shot hits the opponent.
 - `incoming_beam_threat`: finds an enemy beam coming toward the bot, with the facing to parry it and a safe dodge step.

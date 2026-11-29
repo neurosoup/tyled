@@ -16,6 +16,6 @@ pub(crate) fn plugin(app: &mut App) {
             .unwrap_or_else(|| vec![AbilityDescriptor::SolarPanels]),
         player2: launch
             .loadout_p2
-            .unwrap_or_else(|| vec![AbilityDescriptor::ClaimHacker]),
+            .unwrap_or_else(|| vec![AbilityDescriptor::ShortCircuit]),
     });
 }
