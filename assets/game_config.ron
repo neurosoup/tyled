@@ -32,8 +32,8 @@
         outcome_linger_secs: 2.5,  // [next-round] seconds the win banner lingers
     ),
     camera: (
-        move_speed: 300.0,         // [live] camera speed in world units per second; higher = snappier
-        zoom_speed: 1.5,           // [live] zoom speed in scale units per second; higher = snappier
+        move_speed: 100.0,         // [live] camera speed in world units per second; higher = snappier
+        zoom_speed: 0.5,           // [live] zoom speed in scale units per second; higher = snappier
         base_zoom_distance: 150.0, // [live] base distance for zoom math
         zoom_levels: (0.25, 0.333333, 0.5, 1.0), // [live] pixel-perfect 1/n zoom scales
         zoom_min: 0.5,             // [live] lower bound on the distance-to-zoom factor
