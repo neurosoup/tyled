@@ -234,8 +234,8 @@ clear_glow ~~~ clear_root_effect_drivers
 ### Build Lit Atlas
 
 - Builds the lit images for tiles and floor with `make_lit_image`.
-- Rebuilds when `beam_glow_lightness` or `beam_glow_chroma` changes, or when the source image changes. So tuning and `tiles.png` edits show live.
-- `make_lit_image` makes each pixel lighter (`beam_glow_lightness`) and keeps part of its color strength (`beam_glow_chroma`). Alpha does not change.
+- Rebuilds when `beam_glow_lightness` changes, or when the source image changes. So tuning and `tiles.png` edits show live.
+- `make_lit_image` makes each pixel lighter (`beam_glow_lightness`). Alpha does not change.
 - An unsupported image format logs one warning, and the glow never shows.
 
 ### Apply Glow Effect
@@ -948,7 +948,7 @@ clear_root_effect_drivers ---> |despawns| driver_entity
 - **Fed** by `apply_glow_effect`, which adds `GlowPulse` values.
 - **Updated** by `update_lit_overlays` (alpha and visibility). `sync_lit_overlay_frames` copies the tile frame, for `SpriteLitOverlay` only.
 - **Reset** on exit of `Playing` by `clear_glow`. An overlay is never despawned.
-- `LitAtlases` is a resource of this plugin. It holds the `tiles` and `ground` lit images, their source images, the shared floor atlas layout, and the `(lightness, chroma)` pair each image was built with.
+- `LitAtlases` is a resource of this plugin. It holds the `tiles` and `ground` lit images, their source images, the shared floor atlas layout, and the lightness each image was built with.
 
 ```mermaid
 ---

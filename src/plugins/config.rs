@@ -139,8 +139,6 @@ pub struct EffectsConfig {
     pub beam_glow_fade_out_ms: u64,
     /// How far lit colours move toward white, from 0 (no change) to 1 (white).
     pub beam_glow_lightness: f32,
-    /// Fraction of the original saturation lit colours keep, from 0 (grey) to 1 (unchanged).
-    pub beam_glow_chroma: f32,
     /// Peak strength of the neighbor and lookahead glow, from 0 (off) to 1 (as bright as the beam tile).
     pub beam_glow_neighbor_peak: f32,
     /// Milliseconds the neighbor and lookahead glow wait before starting; higher starts them later.

@@ -33,7 +33,7 @@ const GROUND_ATLAS_COLUMNS: u32 = 12;
 struct LitAtlas {
     lit: Handle<Image>,
     source: Option<Handle<Image>>,
-    built_with: Option<(f32, f32)>,
+    built_with: Option<f32>,
 }
 
 impl LitAtlas {
@@ -47,7 +47,7 @@ impl LitAtlas {
 
     fn rebuild(
         &mut self,
-        wanted: (f32, f32),
+        wanted: f32,
         images: &mut Assets<Image>,
         events: &[AssetEvent<Image>],
         name: &str,
@@ -65,7 +65,7 @@ impl LitAtlas {
             return;
         };
         self.built_with = Some(wanted);
-        let Some(image) = make_lit_image(source_image, wanted.0, wanted.1) else {
+        let Some(image) = make_lit_image(source_image, wanted) else {
             warn!("The {name} atlas has an unsupported format, so its glow is disabled");
             return;
         };
@@ -267,8 +267,8 @@ pub fn create_color_flash_tween(duration_ms: u64) -> impl Tweenable {
     ))
 }
 
-/// Returns a lighter, less saturated copy of `source`, keeping alpha.
-fn make_lit_image(source: &Image, lightness: f32, chroma: f32) -> Option<Image> {
+/// Returns a lighter copy of `source`, keeping alpha.
+fn make_lit_image(source: &Image, lightness: f32) -> Option<Image> {
     if !matches!(
         source.texture_descriptor.format,
         TextureFormat::Rgba8UnormSrgb | TextureFormat::Rgba8Unorm
@@ -288,7 +288,6 @@ fn make_lit_image(source: &Image, lightness: f32, chroma: f32) -> Option<Image> 
             }
             let mut oklch = Oklcha::from(color);
             oklch.lightness += (1.0 - oklch.lightness) * lightness;
-            oklch.chroma *= chroma;
             let srgba = Srgba::from(oklch);
             let lit = Color::srgba(
                 srgba.red.clamp(0.0, 1.0),
@@ -841,10 +840,7 @@ fn build_lit_atlas(
     mut image_events: MessageReader<AssetEvent<Image>>,
 ) {
     let events: Vec<_> = image_events.read().copied().collect();
-    let wanted = (
-        config.effects.beam_glow_lightness,
-        config.effects.beam_glow_chroma,
-    );
+    let wanted = config.effects.beam_glow_lightness;
     atlases.tiles.rebuild(wanted, &mut images, &events, "tile");
     atlases.ground.rebuild(wanted, &mut images, &events, "ground");
 }
@@ -1246,9 +1242,9 @@ mod tests {
     }
 
     #[test]
-    fn identity_at_zero_lightness_full_chroma() {
+    fn identity_at_zero_lightness() {
         let source = image_from(&[[200, 40, 90, 255], [10, 120, 250, 128]]);
-        let lit = make_lit_image(&source, 0.0, 1.0).unwrap();
+        let lit = make_lit_image(&source, 0.0).unwrap();
         for x in 0..2 {
             let a = source.get_color_at(x, 0).unwrap().to_srgba();
             let b = lit.get_color_at(x, 0).unwrap().to_srgba();
@@ -1261,24 +1257,23 @@ mod tests {
     #[test]
     fn alpha_is_preserved() {
         let source = image_from(&[[200, 40, 90, 77]]);
-        let lit = make_lit_image(&source, 0.5, 0.5).unwrap();
+        let lit = make_lit_image(&source, 0.5).unwrap();
         assert_eq!(lit.data.as_ref().unwrap()[3], 77);
     }
 
     #[test]
-    fn red_gets_lighter_and_less_saturated() {
+    fn red_gets_lighter() {
         let source = image_from(&[[255, 0, 0, 255]]);
-        let lit = make_lit_image(&source, 0.4, 0.6).unwrap();
+        let lit = make_lit_image(&source, 0.4).unwrap();
         let before = Oklcha::from(source.get_color_at(0, 0).unwrap());
         let after = Oklcha::from(lit.get_color_at(0, 0).unwrap());
         assert!(after.lightness > before.lightness);
-        assert!(after.chroma < before.chroma);
     }
 
     #[test]
     fn transparent_pixels_stay_transparent() {
         let source = image_from(&[[12, 34, 56, 0]]);
-        let lit = make_lit_image(&source, 0.5, 0.5).unwrap();
+        let lit = make_lit_image(&source, 0.5).unwrap();
         assert_eq!(lit.data.as_ref().unwrap(), &vec![12, 34, 56, 0]);
     }
 
@@ -1286,6 +1281,6 @@ mod tests {
     fn unsupported_format_returns_none() {
         let mut source = image_from(&[[0, 0, 0, 255]]);
         source.texture_descriptor.format = TextureFormat::R8Unorm;
-        assert!(make_lit_image(&source, 0.5, 0.5).is_none());
+        assert!(make_lit_image(&source, 0.5).is_none());
     }
 }
