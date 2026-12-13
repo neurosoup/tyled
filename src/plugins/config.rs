@@ -75,10 +75,10 @@ pub struct RoundConfig {
 
 #[derive(Reflect, Clone, Deserialize)]
 pub struct CameraConfig {
-    /// How fast the camera snaps to its target position. Higher = snappier.
-    pub decay_rate: f32,
-    /// How fast the zoom lerps between pixel-perfect levels. Higher = snappier.
-    pub zoom_decay_rate: f32,
+    /// Camera speed in world units per second. Higher = snappier.
+    pub move_speed: f32,
+    /// Zoom speed in scale units per second. Higher = snappier.
+    pub zoom_speed: f32,
     /// Base distance for zoom math and the single-player default framing.
     pub base_zoom_distance: f32,
     /// Pixel-perfect zoom levels (1/n scales); the only valid zoom choices.

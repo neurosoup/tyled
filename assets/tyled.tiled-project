@@ -16782,12 +16782,12 @@
                     "value": 0
                 },
                 {
-                    "name": "decay_rate",
+                    "name": "move_speed",
                     "type": "float",
                     "value": 0
                 },
                 {
-                    "name": "zoom_decay_rate",
+                    "name": "zoom_speed",
                     "type": "float",
                     "value": 0
                 },

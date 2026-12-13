@@ -46,7 +46,7 @@ Four cameras are active at runtime:
 ### Update Camera
 
 - Runs every frame. The target is the center of the box around all players.
-- The camera moves toward it smoothly, at `decay_rate`.
+- The camera moves toward it in a straight line at a constant speed, `move_speed`.
 - The target is moved up by half the HUD height, so players near the top stay below the HUD.
 - The HUD height is converted to logical pixels, because the orthographic scale is in logical pixels.
 - This offset is safe at any zoom: only the scale matters for pixel-perfect drawing.
@@ -54,7 +54,7 @@ Four cameras are active at runtime:
 - The player distance, divided by `base_zoom_distance` and clamped to `zoom_min`..`zoom_max`, gives the wanted zoom.
 - The zoom is the smallest level that is at least the wanted zoom and also fits all players, plus one tile on each side, in the area below the HUD.
 - If no level fits, the largest level is used.
-- The zoom moves toward it at `zoom_decay_rate`, then snaps to the exact value when it is very close.
+- The zoom moves toward it at a constant speed, `zoom_speed`, and stops exactly on the value.
 
 ### Update HUD Viewport
 

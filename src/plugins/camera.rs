@@ -262,21 +262,23 @@ fn update_camera(
         box_center.y + hud_offset_y,
         camera_transform.translation.z,
     );
-    camera_transform.translation.smooth_nudge(
-        &direction,
-        config.camera.decay_rate,
-        time.delta_secs(),
-    );
+    let move_step = config.camera.move_speed * time.delta_secs();
+    let to_target = direction.truncate() - camera_transform.translation.truncate();
+    let distance = to_target.length();
+    if distance <= move_step {
+        camera_transform.translation = direction;
+    } else {
+        let step = (to_target / distance * move_step).extend(0.0);
+        camera_transform.translation += step;
+    }
 
     if let Projection::Orthographic(ortho) = projection.as_mut() {
-        if (ortho.scale - target_scale).abs() < 0.001 {
+        let zoom_step = config.camera.zoom_speed * time.delta_secs();
+        let remaining = target_scale - ortho.scale;
+        if remaining.abs() <= zoom_step {
             ortho.scale = target_scale;
         } else {
-            ortho.scale.smooth_nudge(
-                &target_scale,
-                config.camera.zoom_decay_rate,
-                time.delta_secs(),
-            );
+            ortho.scale += zoom_step.copysign(remaining);
         }
     }
 }
